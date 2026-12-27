@@ -49,4 +49,6 @@ mysql -uroot -proot < xd-mall/src/test/resources/sql/xd_mall_test_init.sql
 
 ## 四、协作说明
 
-本项目按两人协作的方式管理代码：`main` 为主分支，功能开发在 `feature/*` 分支进行，完成后通过 Pull Request 合并，冲突在本地解决后再推送。
+本项目按两人协作的方式管理代码：`main` 为主分支，功能开发在 `feature/*` 分支进行，完成后通过 Pull Request 合并。
+
+每次提交测试代码前，先在 `xd-mall` 目录下执行 `mvn test`，确认 26 个用例全部通过后再推送，避免把失败的用例合进主分支。
