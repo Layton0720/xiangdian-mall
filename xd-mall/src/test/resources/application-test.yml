@@ -1,0 +1,16 @@
+# 集成测试专用配置：连接独立的测试库 xd_mall_test（与开发库 xd_mall 隔离）
+# 测试库由 src/test/resources/sql/xd_mall_test_init.sql 初始化
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/xd_mall_test?characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+
+mybatis-plus:
+  configuration:
+    # 测试时关闭 SQL 控制台日志，保持测试报告输出整洁
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+xd:
+  upload-dir: ./target/test-uploads

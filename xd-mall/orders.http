@@ -1,0 +1,148 @@
+### "饷店" xd-mall 接口测试（IntelliJ IDEA HTTP Client）
+### 使用前：先执行 sql/xd_mall_init.sql 初始化数据库，再启动 XdMallApplication（端口 8080，context-path /api/v1）
+@base = http://localhost:8080/api/v1
+
+### 1. 买家登录（张女士）→ 复制返回的 token 到下面的 @buyerToken
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"phone": "13800000001"}
+
+### 2. 卖家登录（李老板）→ 复制 token 到 @sellerToken
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"phone": "13900000002"}
+
+@buyerToken = xd-token-1
+@sellerToken = xd-token-2
+
+### 3. 商品搜索（在售、关键词）
+GET {{base}}/products?keyword=连衣裙&page=1&size=10
+
+### 4. 商品详情（含 SKU 库存）
+GET {{base}}/products/1
+
+### 5. 新品首发
+GET {{base}}/products/new-arrivals?page=1&size=5
+
+### 6. 加入购物车：张女士加购米白色/M 连衣裙（skuId=1）
+POST {{base}}/cart/items
+Content-Type: application/json
+Authorization: Bearer {{buyerToken}}
+
+{"skuId": 1, "quantity": 1}
+
+### 7. 加入购物车：售罄规格（skuId=3）→ code=40001 该规格已售罄
+POST {{base}}/cart/items
+Content-Type: application/json
+Authorization: Bearer {{buyerToken}}
+
+{"skuId": 3, "quantity": 1}
+
+### 8. 购物车列表
+GET {{base}}/cart
+Authorization: Bearer {{buyerToken}}
+
+### 9. 结算预览（购物车项 1、2；地址 1）
+POST {{base}}/orders/preview
+Content-Type: application/json
+
+{"buyerId": 1, "cartItemIds": [1, 2], "addressId": 1}
+
+### 10. 提交订单：张女士的购物车项 1、2（连衣裙 + 开衫）
+POST {{base}}/orders
+Content-Type: application/json
+Idempotency-Key: req-7f3a0007
+
+{"buyerId": 1, "addressId": 1, "cartItemIds": [1, 2]}
+
+### 11. 幂等：同一 Idempotency-Key 重复提交 → 返回同一笔订单
+POST {{base}}/orders
+Content-Type: application/json
+Idempotency-Key: req-7f3a0007
+
+{"buyerId": 1, "addressId": 1, "cartItemIds": [1, 2]}
+
+### 12. 订单详情（orderId 换成上一步返回的 orderId）
+GET {{base}}/orders/7
+
+### 13. 买家待支付订单列表
+GET {{base}}/orders?buyerId=1&status=WAIT_PAY&page=1&size=10
+
+### 14. 库存不足：购物车项 3 对应售罄规格（sku_id=3，可售 0）→ code=40001
+POST {{base}}/orders
+Content-Type: application/json
+Idempotency-Key: req-7f3a0008
+
+{"buyerId": 1, "addressId": 1, "cartItemIds": [3]}
+
+### 15. 微信预支付（orderId=4 是测试数据里的待支付订单）
+POST {{base}}/payments/wechat/prepay
+Content-Type: application/json
+
+{"orderId": 4}
+
+### 16. 微信支付回调（orderNo 换成待支付订单的订单号；sign=MD5(原文+"&key="+密钥) 大写）
+POST {{base}}/payments/wechat/notify
+Content-Type: application/json
+X-Wx-Sign: D0119CEC608AAD915D7FB9E80E2713F1
+
+{"outTradeNo":"XD202612170005","transactionId":"4200002512202612170005","tradeState":"SUCCESS","amount":45800,"callbackTime":"2026-12-17T10:30:00"}
+
+### 17. 卖家发布商品（自动进入待审核）
+POST {{base}}/seller/products
+Content-Type: application/json
+Authorization: Bearer {{sellerToken}}
+
+{"title": "加绒卫衣新款", "categoryId": 1, "brandId": 3, "mainImages": ["/img/p8-main.jpg"], "detail": "冬季加绒加厚", "publishNow": true,
+ "skus": [{"color": "黑色", "size": "M", "price": 12900, "stock": 20}, {"color": "黑色", "size": "L", "price": 12900, "stock": 20}]}
+
+### 18. 卖家商品列表
+GET {{base}}/seller/products?page=1&size=10
+Authorization: Bearer {{sellerToken}}
+
+### 19. 商品审核回调（内部）：通过上架；驳回则退回草稿
+POST {{base}}/internal/products/7/audit
+Content-Type: application/json
+
+{"auditStatus": "APPROVED"}
+
+### 20. 申请售后（王先生：订单 6、明细 7，在 15 天期限内）
+POST {{base}}/after-sales
+Content-Type: application/json
+Authorization: Bearer xd-token-3
+
+{"orderId": 6, "orderItemId": 7, "type": "RETURN_REFUND", "reason": "尺码不合适", "evidenceImages": ["/img/evidence/3.jpg"]}
+
+### 21. 卖家查看售后单
+GET {{base}}/seller/after-sales/1
+Authorization: Bearer {{sellerToken}}
+
+### 22. 卖家同意退货
+POST {{base}}/seller/after-sales/3/agree-return
+Content-Type: application/json
+Authorization: Bearer {{sellerToken}}
+
+{"returnAddress": {"receiver": "李老板", "phone": "13900000002", "detail": "广东省广州市白云区机场路66号"}}
+
+### 23. 买家填写退货物流
+POST {{base}}/after-sales/3/return-shipment
+Content-Type: application/json
+Authorization: Bearer {{buyerToken}}
+
+{"logisticsCompany": "顺丰", "trackingNo": "SF123456789"}
+
+### 24. 卖家确认收货并退款
+POST {{base}}/seller/after-sales/2/confirm-refund
+Content-Type: application/json
+Authorization: Bearer {{sellerToken}}
+
+{"inspectResult": "PASS", "refundAmount": 29900}
+
+### 25. 超时取消订单（内部；订单 4 待支付但 pay_deadline 已过）
+POST {{base}}/internal/orders/4/timeout-cancel
+
+### 26. 通知列表
+GET {{base}}/notifications?page=1&size=10
+Authorization: Bearer {{buyerToken}}

@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="XdMallApplication (8080)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.xiangdian.mall.XdMallApplication" />
+    <module name="xd-mall" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
